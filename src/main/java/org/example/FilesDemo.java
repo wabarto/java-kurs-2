@@ -3,8 +3,11 @@ package org.example;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.opencsv.CSVReader;
 
@@ -14,6 +17,7 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -213,6 +217,73 @@ public class FilesDemo {
         mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
         mapper.registerModule(new JavaTimeModule());
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+
+        System.out.println(mapper.writeValueAsString(new FileOrder("1", LocalDate.now(), "123")));
+
+
+        String response = """
+                {
+                    "status": "ok",
+                    "date": {
+                        "product": { "id": 1, "name": "Laptop", "price": 3499.00 },
+                        "tags": ["new", "promotion", "closed"]
+                    },
+                    "meta": { "total": 1, "page": 1 }
+                }
+                """;
+
+        JsonNode root = mapper.readTree(response);
+
+        System.out.println(root.get("status").asText());
+        System.out.println(root.get("meta").get("total").asInt());
+//        System.out.println(root.get("date").get("notexists").get("name").asText());
+
+        System.out.println(root.path("date").path("product").path("name").asText());
+        System.out.println(root.path("date").path("notexists").path("name").asText());
+
+
+        JsonNode tags = root.path("date").path("tags");
+        if (tags.isArray()) {
+            tags.forEach(t -> System.out.println(t.asText()));
+        }
+
+
+        System.out.println(root.has("status"));
+        System.out.println(root.path("date").path("product").isObject());
+
+        Product product = mapper.treeToValue(root.path("date").path("product"), Product.class);
+
+        System.out.println(product);
+
+        // budowanie JSON bez klasy
+
+        ObjectNode node = mapper.createObjectNode();
+        node.put("status", "ok");
+        node.put("count", products.size());
+
+        ArrayNode names = mapper.createArrayNode();
+        products.forEach(p -> names.add(p.name()));
+        node.set("products", names);
+
+        System.out.println(mapper.writeValueAsString(node));
+
+
+
+        Payment payment = new CardPayment(new BigDecimal("199.00"), "1234");
+        System.out.println(mapper.writeValueAsString(payment));
+
+
+        String inputPayment = """
+                {
+                  "type" : "transfer",
+                  "amount" : 199.00,
+                  "iban" : "1234"
+                }
+                """;
+
+        Payment parsedPayment = mapper.readValue(inputPayment, Payment.class);
+        System.out.println(parsedPayment);
 
     }
 
