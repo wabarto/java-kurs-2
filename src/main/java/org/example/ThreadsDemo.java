@@ -1,7 +1,7 @@
 package org.example;
 
 import java.time.LocalTime;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.*;
 
 public class ThreadsDemo {
@@ -314,6 +314,169 @@ public class ThreadsDemo {
                         System.out.println("ready " + data);
                     }
                 });
+
+
+        Map<String, Integer> plain = new HashMap<>();
+        Map<String, Integer> safe = new ConcurrentHashMap<>();
+
+        Runnable task6 = () -> {
+            for (int i = 0; i < 10_000; i++) {
+                plain.merge("klucz", 1, Integer::sum);
+                safe.merge("klucz", 1, Integer::sum);
+            }
+        };
+
+        Thread a1 = new Thread(task6);
+        Thread a2 = new Thread(task6);
+
+        a1.start();
+        a2.start();
+        a1.join();
+        a2.join();
+
+
+        System.out.println("HashMap: " + plain.get("klucz"));
+        System.out.println("ConcurrentHashMap: " + safe.get("klucz"));
+
+
+        List<String> plainList = new CopyOnWriteArrayList<>();
+
+        for (int i = 0; i < 10_000; i++) {
+            plainList.add("licznik: " + i);
+        }
+
+
+        Runnable reading = () -> {
+            for (int i = 0; i < 1000; i++) {
+                int total = 0;
+                for (String count : plainList) {
+                    total += count.length();
+                }
+            }
+            System.out.println("reading end");
+        };
+
+
+        Runnable writing = () -> {
+            for (int i = 0; i < 10_000; i++) {
+                plainList.add("extra- " + i);
+            }
+            System.out.println("writing end");
+        };
+
+
+
+        Thread reader = new Thread(reading);
+        Thread writer = new Thread(writing);
+
+        reader.start();
+        writer.start();
+        reader.join();
+        writer.join();
+
+
+        List<String> syncList = Collections.synchronizedList(new ArrayList<>());
+
+
+        Runnable adding = () -> {
+            for (int i = 0; i < 10_000; i++) {
+                syncList.add("x");
+            }
+        };
+
+
+        Thread a3 = new Thread(adding);
+        Thread a4 = new Thread(adding);
+
+        a3.start();
+        a4.start();
+
+        System.out.println(syncList.size());
+
+
+        int total = 0;
+        synchronized (syncList) {
+            for (String val : syncList) {
+                total += val.length();
+            }
+        }
+
+        System.out.println(total);
+
+
+
+        Set<String> plainSet = new CopyOnWriteArraySet<>();
+
+        final String END = "END";
+
+
+        BlockingQueue<String> fixedSize = new ArrayBlockingQueue<>(5);
+
+        BlockingQueue<String> queue = new LinkedBlockingQueue<>(5);
+
+        BlockingQueue<Integer> byPriority = new PriorityBlockingQueue<>();
+        byPriority.put(5);
+        byPriority.put(1);
+        byPriority.put(3);
+        System.out.println(byPriority.take());
+
+        BlockingQueue<String> sync = new SynchronousQueue<>();
+        new Thread(() -> {
+            try {
+                sync.put("putting");
+                sync.put("1");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }).start();
+
+
+        new Thread(() -> {
+            try {
+                System.out.println(sync.take());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }).start();
+
+//        sync.put("1");
+//        System.out.println(sync.take());
+//        sync.put("2");
+//        System.out.println(sync.take());
+
+
+
+        Thread producer = new Thread(() -> {
+            try {
+                for (int i = 0; i <= 10; i++) {
+                    queue.put("task-" + i);
+                    System.out.println("produced task-" + i);
+                }
+                queue.put(END);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+
+        }, "producer");
+
+        Thread consumer = new Thread(() -> {
+            while (true) {
+                try {
+                    String element = queue.take();
+                    if (END.equals(element)) {
+                        break;
+                    }
+                    System.out.println("consumed " + element);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }, "consumer");
+
+        producer.start();
+        consumer.start();
+        producer.join();;
+        consumer.join();
 
 
 
